@@ -24,7 +24,7 @@ interface ChatSidebarProps {
   activeConversationId?: string;
   onSelectConversation: (id: string) => void;
   onNewConversation: () => void;
-  onLogout: () => void;
+  onLogout: (allDevices?: boolean, accountDeleted?: boolean) => void;
   isLoadingConversations?: boolean;
   mobileOpen?: boolean;
   onMobileClose?: () => void;
@@ -37,7 +37,7 @@ interface SidebarInnerContentProps {
   activeConversationId?: string;
   onSelectConversation: (id: string) => void;
   onNewConversation: () => void;
-  onLogout: () => void;
+  onLogout: (allDevices?: boolean, accountDeleted?: boolean) => void;
   isLoadingConversations?: boolean;
   isExpanded: boolean;
   onLogoClick?: () => void;

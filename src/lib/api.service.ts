@@ -274,23 +274,6 @@ class ApiService {
 
     try {
       const url = `${NEXT_PUBLIC_API_URL}${endpoint}`;
-      let requestBodyForLog: any = undefined;
-      try {
-        if (options.body instanceof FormData) {
-          requestBodyForLog = Array.from((options.body as FormData).keys());
-        } else if (typeof options.body === 'string') {
-          try {
-            requestBodyForLog = JSON.parse(options.body as string);
-          } catch {
-            requestBodyForLog = (options.body as string).slice(0, 1000);
-          }
-        }
-      } catch (e) {
-        requestBodyForLog = 'Unable to inspect body for log';
-      }
-
-      console.log('API Request:', { method: options.method || 'GET', url, headers, body: requestBodyForLog });
-
       const response = await fetch(url, {
         ...options,
         headers,
@@ -370,6 +353,25 @@ class ApiService {
     } catch (e) {
       console.warn('Failed to fetch server stats, using local stats', e);
       return this.getLocalStats();
+    }
+  }
+
+  async logoutCitizen(allDevices: boolean): Promise<void> {
+    const revoke = () => this.request('/api/auth/logout', {
+      method: 'POST', body: JSON.stringify({ allDevices }),
+    });
+    try {
+      await revoke();
+    } catch (error) {
+      const refreshToken = localStorage.getItem('refreshToken');
+      if (!(error instanceof this.ApiError) || error.status !== 401 || !refreshToken) throw error;
+      const response = await this.request<ApiResponse<{accessToken: string; refreshToken: string}>>(
+        '/api/auth/refresh', { method: 'POST', body: JSON.stringify({ refreshToken }) },
+      );
+      if (!response.data) throw new Error('Please sign in again.');
+      localStorage.setItem('authToken', response.data.accessToken);
+      localStorage.setItem('refreshToken', response.data.refreshToken);
+      await revoke();
     }
   }
 

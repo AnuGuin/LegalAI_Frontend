@@ -35,7 +35,7 @@ const CAPABILITIES_DATA = {
 interface SettingsModalProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    onSignOut?: () => void;
+    onSignOut?: (allDevices?: boolean, accountDeleted?: boolean) => void;
 }
 
 type TabValue = "profile" | "data" | "capabilities" | "about";
@@ -168,7 +168,7 @@ export default function SettingsModal({ open, onOpenChange, onSignOut }: Setting
 
                                         <div className="pt-4 border-t border-border space-y-3">
                                             <button
-                                                onClick={onSignOut}
+                                                onClick={() => onSignOut?.(true)}
                                                 className="w-full flex items-center justify-between px-4 py-3 rounded-xl border border-border text-muted-foreground hover:bg-accent hover:border-border/80 transition-all group"
                                             >
                                                 <span className="text-sm font-medium">Log out of all devices</span>
@@ -186,7 +186,7 @@ export default function SettingsModal({ open, onOpenChange, onSignOut }: Setting
                                                 confirmText="DELETE MY ACCOUNT"
                                                 onConfirm={async () => {
                                                     await apiService.deleteAccount();
-                                                    onSignOut?.();
+                                                    onSignOut?.(false, true);
                                                 }}
                                             />
                                         </div>
@@ -234,7 +234,7 @@ export default function SettingsModal({ open, onOpenChange, onSignOut }: Setting
 
                                         <div className="pt-4 border-t border-border space-y-3">
                                             <button
-                                                onClick={onSignOut}
+                                                onClick={() => onSignOut?.(true)}
                                                 className="w-full flex items-center justify-between px-4 py-3 rounded-xl border border-border text-muted-foreground hover:bg-accent hover:border-border/80 transition-all group"
                                             >
                                                 <span className="text-sm font-medium">Log out of all devices</span>
@@ -252,7 +252,7 @@ export default function SettingsModal({ open, onOpenChange, onSignOut }: Setting
                                                 confirmText="DELETE MY ACCOUNT"
                                                 onConfirm={async () => {
                                                     await apiService.deleteAccount();
-                                                    onSignOut?.();
+                                                    onSignOut?.(false, true);
                                                 }}
                                             />
                                         </div>

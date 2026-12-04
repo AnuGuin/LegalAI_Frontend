@@ -26,6 +26,8 @@ export default function LoginForm({ onAuthenticated, mode = 'login' }: LoginForm
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [challengeId, setChallengeId] = useState('');
+  const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showTermsDialog, setShowTermsDialog] = useState(false);
@@ -38,6 +40,8 @@ export default function LoginForm({ onAuthenticated, mode = 'login' }: LoginForm
   }, [mode]);
 
   const toggleAuthMode = () => {
+    setChallengeId('');
+    setCode('');
     const target = isLogin ? '/auth/citizen?action=register' : '/auth/citizen?action=login';
     router.push(target);
   };
@@ -61,7 +65,7 @@ export default function LoginForm({ onAuthenticated, mode = 'login' }: LoginForm
       const endpoint = isLogin ? '/api/auth/login' : '/api/auth/register';
       const body = isLogin
         ? { email, password }
-        : { email, password, name };
+        : challengeId ? { challengeId, code: code.trim().toLowerCase() } : { email, password, name };
 
       const response = await fetch(`${API_BASE_URL}${endpoint}`, {
         method: 'POST',
@@ -77,6 +81,11 @@ export default function LoginForm({ onAuthenticated, mode = 'login' }: LoginForm
         throw new Error(data.message || `${isLogin ? 'Login' : 'Registration'} failed`);
       }
 
+      if (data.data?.challengeId) {
+        setChallengeId(data.data.challengeId);
+        toast.success('Enter the verification code we emailed you.');
+        return;
+      }
       if (data.success && data.data) {
         localStorage.setItem('authToken', data.data.accessToken);
         localStorage.setItem('refreshToken', data.data.refreshToken);
@@ -300,7 +309,7 @@ export default function LoginForm({ onAuthenticated, mode = 'login' }: LoginForm
               >
                 <Label htmlFor="name" className="text-gray-700 dark:text-zinc-300 text-sm">Full Name</Label>
                 <Input
-                  id="name"
+                  id="name" disabled={Boolean(challengeId) && !isLogin}
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -314,7 +323,7 @@ export default function LoginForm({ onAuthenticated, mode = 'login' }: LoginForm
             <div className="space-y-2">
               <Label htmlFor="email" className="text-gray-700 dark:text-zinc-300 text-sm">Email address</Label>
               <Input
-                id="email"
+                id="email" disabled={Boolean(challengeId) && !isLogin}
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -328,7 +337,7 @@ export default function LoginForm({ onAuthenticated, mode = 'login' }: LoginForm
               <Label htmlFor="password" className="text-gray-700 dark:text-zinc-300 text-sm">Password</Label>
               <div className="relative">
                 <Input
-                  id="password"
+                  id="password" disabled={Boolean(challengeId) && !isLogin}
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -346,6 +355,16 @@ export default function LoginForm({ onAuthenticated, mode = 'login' }: LoginForm
               </div>
             </div>
 
+            {!isLogin && challengeId && (
+              <div className="space-y-2">
+                <Label htmlFor="verification-code">Email verification code</Label>
+                <Input id="verification-code" autoComplete="one-time-code" value={code}
+                  onChange={e => setCode(e.target.value)} required />
+                <button type="button" onClick={() => { setChallengeId(''); setCode(''); }}>
+                  Start registration again
+                </button>
+              </div>
+            )}
             <Button
               type="submit"
               className="w-full h-11 bg-primary hover:bg-primary/90 text-primary-foreground font-medium transition-colors"
@@ -357,7 +376,7 @@ export default function LoginForm({ onAuthenticated, mode = 'login' }: LoginForm
                   {isLogin ? 'Signing in...' : 'Creating account...'}
                 </>
               ) : (
-                isLogin ? 'Continue' : 'Create Account'
+                isLogin ? 'Continue' : challengeId ? 'Verify email' : 'Create Account'
               )}
             </Button>
           </motion.form>

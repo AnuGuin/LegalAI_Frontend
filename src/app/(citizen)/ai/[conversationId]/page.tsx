@@ -1,5 +1,8 @@
 "use client";
 
+import { toast } from 'sonner';
+import { useUser } from '@/context/user-context';
+import { apiService } from '@/lib/api.service';
 import { ChatInterface } from "@/components/citizen/chat/chat-interface";
 import { motion, AnimatePresence } from "framer-motion";
 import { LoaderOne } from "@/components/ui/loader";
@@ -41,11 +44,20 @@ export default function AIConversationPage() {
     }
   }, [navigate]);
 
-  const handleLogout = () => {
-    navigate("/", () => {
-      localStorage.removeItem("user");
-      setUser(null);
-    });
+  const { logout } = useUser();
+  const handleLogout = async (allDevices = false, accountDeleted = false) => {
+    try {
+      if (!accountDeleted) await apiService.logoutCitizen(allDevices);
+    } catch {
+      if (allDevices) {
+        toast.error('Could not log out all devices. Please retry.');
+        return;
+      }
+      toast.error('Signed out locally. Server session revocation could not be confirmed.');
+    }
+    logout();
+    setUser(null);
+    navigate('/');
   };
 
   if (isCheckingAuth || isNavigating || !user) {
