@@ -17,7 +17,7 @@ import { useTheme } from "next-themes";
 
 interface ChatInterfaceProps {
   user: { name: string; email: string; avatar?: string };
-  onLogout: () => void;
+  onLogout: (allDevices?: boolean, accountDeleted?: boolean) => void;
   initialConversationId?: string;
 }
 

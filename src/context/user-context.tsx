@@ -76,6 +76,10 @@ export function UserProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem('lawyerToken');
     localStorage.removeItem('lawyerAuthToken');
     localStorage.removeItem('token');
+    localStorage.removeItem('refreshToken');
+    localStorage.removeItem('firmRefreshToken');
+    localStorage.removeItem('firmAuthToken');
+    localStorage.removeItem('userStats');
   };
 
   const value: UserContextType = {

@@ -54,7 +54,7 @@ interface ProfileDropdownProps extends React.HTMLAttributes<HTMLDivElement> {
     align?: "start" | "center" | "end";
     sideOffset?: number;
     alignOffset?: number;
-    onSignOut?: () => void;
+    onSignOut?: (allDevices?: boolean, accountDeleted?: boolean) => void;
 }
 
 export default function ProfileDropdown({
@@ -275,7 +275,7 @@ export default function ProfileDropdown({
                         <DropdownMenuSeparator className="mx-2 bg-gradient-to-r from-transparent via-border to-transparent" />
 
                         <DropdownMenuItem
-                            onSelect={onSignOut}
+                            onSelect={() => onSignOut?.()}
                             className="w-full flex items-center gap-2 p-2 rounded-xl cursor-pointer border border-transparent transition-all group
                                 hover:bg-accent
                                 focus:bg-accent
