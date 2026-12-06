@@ -1,5 +1,6 @@
 "use client"
 
+import { authenticatedFetch } from "@/lib/browser-session"
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import {
@@ -106,7 +107,7 @@ export default function DeadlinesPage() {
     setLoading(true)
     const token = typeof window !== "undefined" ? localStorage.getItem("authToken") : null
     if (!token) { setLoading(false); return }
-    fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/lawyer/deadlines?daysAhead=${daysAhead}`, {
+    authenticatedFetch(`${process.env.NEXT_PUBLIC_API_URL}/api/lawyer/deadlines?daysAhead=${daysAhead}`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((r) => r.json())

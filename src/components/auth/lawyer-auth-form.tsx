@@ -1,5 +1,6 @@
 'use client';
 
+import { authenticatedFetch } from "@/lib/browser-session"
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -225,7 +226,7 @@ export default function LawyerAuthForm({ mode }: LawyerAuthFormProps) {
         });
 
         if (isNewGoogleUser && pendingProfileData) {
-          await fetch(`${API_BASE_URL}/api/lawyer/profile`, {
+          await authenticatedFetch(`${API_BASE_URL}/api/lawyer/profile`, {
             method: 'PUT',
             headers: {
               'Content-Type': 'application/json',

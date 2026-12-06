@@ -1,6 +1,8 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
+import { clearSession, getAccessToken, sessionChange, sessionKeys } from '@/lib/browser-session';
 
 interface User {
   id?: string;
@@ -41,45 +43,68 @@ export function UserProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    const storedUser = localStorage.getItem('user') || localStorage.getItem('lawyerUser') || localStorage.getItem('firmUser');
-    
-    const token = localStorage.getItem('authToken') || 
-                  localStorage.getItem('lawyerToken') || 
-                  localStorage.getItem('lawyerAuthToken') || 
-                  localStorage.getItem('token');
-    
-    if (storedUser && token) {
-      try {
-        const parsedUser = JSON.parse(storedUser);
-        setUser(parsedUser);
-      } catch (error) {
-        console.error('Failed to parse stored user:', error);
-        localStorage.removeItem('user');
-        localStorage.removeItem('lawyerUser');
+    let timer: number | undefined;
+    let lastToken: string | null = null;
+    let lastProfile: string | null = null;
+
+    function sync() {
+      window.clearTimeout(timer);
+      const token = getAccessToken();
+      const profile = localStorage.getItem('user') || localStorage.getItem('lawyerUser');
+      if (token && profile) {
+        try {
+          const claims = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+          const remaining = claims.exp * 1000 - Date.now();
+          if (!Number.isFinite(remaining) || remaining <= 0) throw new Error('Expired session');
+          if (lastToken !== token || lastProfile !== profile) {
+            const parsed = JSON.parse(profile);
+            setUser({ ...parsed, id: claims.sub, userType: claims.userType || parsed.userType });
+            lastToken = token;
+            lastProfile = profile;
+          }
+          timer = window.setTimeout(sync, Math.min(remaining, 2147483647));
+          setIsLoading(false);
+          return;
+        } catch {
+          if (getAccessToken() === token) clearSession();
+        }
       }
+      lastToken = lastProfile = null;
+      setUser(null);
+      setIsLoading(false);
     }
-    
-    setIsLoading(false);
+
+    function onStorage(event: StorageEvent) {
+      if (event.storageArea === localStorage && (!event.key || sessionKeys.includes(event.key))) sync();
+    }
+
+    window.addEventListener(sessionChange, sync);
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('pageshow', sync);
+    window.addEventListener('focus', sync);
+    document.addEventListener('visibilitychange', sync);
+    sync();
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener(sessionChange, sync);
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('pageshow', sync);
+      window.removeEventListener('focus', sync);
+      document.removeEventListener('visibilitychange', sync);
+    };
   }, []);
 
   const login = (userData: User) => {
-    setUser(userData);
     localStorage.setItem('user', JSON.stringify(userData));
+    window.dispatchEvent(new Event(sessionChange));
   };
 
   const logout = () => {
+    clearSession();
     setUser(null);
-    localStorage.removeItem('user');
-    localStorage.removeItem('lawyerUser');
-    localStorage.removeItem('firmUser');
-    localStorage.removeItem('authToken');
-    localStorage.removeItem('lawyerToken');
-    localStorage.removeItem('lawyerAuthToken');
-    localStorage.removeItem('token');
-    localStorage.removeItem('refreshToken');
-    localStorage.removeItem('firmRefreshToken');
-    localStorage.removeItem('firmAuthToken');
-    localStorage.removeItem('userStats');
+    ['firmUser', 'firmAuthToken', 'firmRefreshToken'].forEach(key => localStorage.removeItem(key));
+    setIsLoading(true);
+    window.location.replace('/');
   };
 
   const value: UserContextType = {
@@ -105,4 +130,15 @@ export function useUser() {
     throw new Error('useUser must be used within a UserProvider');
   }
   return context;
+}
+
+export function SessionGuard({ role, children }: { role: 'citizen' | 'lawyer'; children: ReactNode }) {
+  const { user, isCitizen, isLawyer, isLoading } = useUser();
+  const router = useRouter();
+  const allowed = role === 'citizen' ? isCitizen : isLawyer;
+  useEffect(() => {
+    if (!isLoading && !allowed) router.replace(`/auth/${role}?action=login`);
+  }, [allowed, isLoading, role, router]);
+
+  return !isLoading && allowed ? <React.Fragment key={user?.id}>{children}</React.Fragment> : null;
 }

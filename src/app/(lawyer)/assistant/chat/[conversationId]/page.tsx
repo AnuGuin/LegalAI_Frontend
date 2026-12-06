@@ -1,5 +1,6 @@
 "use client"
 
+import { authenticatedFetch } from "@/lib/browser-session"
 import React, { useEffect, useState, useRef, use, useCallback } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import {
@@ -242,7 +243,7 @@ export default function LawyerStandaloneChatPage({ params }: { params: Promise<{
     const token = getToken()
     if (!token) { router.push("/auth/lawyer"); return }
     setIsLoading(true)
-    fetch(`${API}/api/lawyer/chat/conversations/${conversationId}`, {
+    authenticatedFetch(`${API}/api/lawyer/chat/conversations/${conversationId}`, {
       headers: { Authorization: `Bearer ${token}` }
     })
       .then(r => r.json())
@@ -278,7 +279,7 @@ export default function LawyerStandaloneChatPage({ params }: { params: Promise<{
 
     if (!currentConvId) {
       try {
-        const res = await fetch(`${API}/api/lawyer/chat/conversations`, {
+        const res = await authenticatedFetch(`${API}/api/lawyer/chat/conversations`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
           body: JSON.stringify({ title: content.slice(0, 80) }),
@@ -310,13 +311,13 @@ export default function LawyerStandaloneChatPage({ params }: { params: Promise<{
         const formData = new FormData()
         formData.append('message', content)
         formData.append('file', file)
-        res = await fetch(`${API}/api/lawyer/chat/conversations/${currentConvId}/messages`, {
+        res = await authenticatedFetch(`${API}/api/lawyer/chat/conversations/${currentConvId}/messages`, {
           method: "POST",
           headers: { Authorization: `Bearer ${token}` },
           body: formData,
         })
       } else {
-        res = await fetch(`${API}/api/lawyer/chat/conversations/${currentConvId}/messages`, {
+        res = await authenticatedFetch(`${API}/api/lawyer/chat/conversations/${currentConvId}/messages`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
           body: JSON.stringify({ message: content }),

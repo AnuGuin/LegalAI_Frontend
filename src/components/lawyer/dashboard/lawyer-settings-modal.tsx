@@ -242,15 +242,11 @@ export default function LawyerSettingsModal({
 
   const handleSignOutAll = () => {
     logout();
-    onOpenChange(false);
-    window.location.href = "/";
   };
 
   const handleDeleteAccount = async () => {
     await apiService.deleteAccount();
     logout();
-    onOpenChange(false);
-    window.location.href = "/";
   };
 
   if (!open || !mounted) return null;
