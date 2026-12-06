@@ -22,6 +22,7 @@ export function DeleteConversationDialog({
   open,
   onOpenChange,
   onConfirm,
+  conversationTitle,
 }: DeleteConversationDialogProps) {
   const handleConfirm = () => {
     onConfirm();
@@ -43,7 +44,7 @@ export function DeleteConversationDialog({
             </DialogTitle>
           </div>
           <DialogDescription className="text-muted-foreground text-left pt-2">
-            Are you sure you want to delete this conversation?
+            Are you sure you want to delete {conversationTitle ? `“${conversationTitle}”` : "this conversation"}?
             <span className="block mt-2 text-muted-foreground/80">
               This action cannot be undone. All messages in this conversation will be permanently deleted.
             </span>

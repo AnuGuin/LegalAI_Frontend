@@ -1,5 +1,6 @@
 "use client"
 
+import { authenticatedFetch } from "@/lib/browser-session"
 import * as React from "react"
 import {
   UploadCloud,
@@ -357,7 +358,7 @@ export default function ContractAnalyserPage() {
       if (contractType) formData.append("contractType", contractType)
       if (clientName) formData.append("clientName", clientName)
 
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/lawyer/contract/review`, {
+      const response = await authenticatedFetch(`${process.env.NEXT_PUBLIC_API_URL}/api/lawyer/contract/review`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
         body: formData,

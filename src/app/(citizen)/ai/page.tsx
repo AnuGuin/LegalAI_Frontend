@@ -7,41 +7,10 @@ import { ChatInterface } from "@/components/citizen/chat/chat-interface";
 import { motion, AnimatePresence } from "framer-motion";
 import { LoaderOne } from "@/components/ui/loader";
 import { usePageTransition } from "@/hooks/use-page-transition";
-import { useEffect, useState } from "react";
-
-interface User {
-  name: string;
-  email: string;
-  avatar?: string;
-}
 
 export default function AIPage() {
-  const { navigate, isNavigating } = usePageTransition();
-  const [user, setUser] = useState<User | null>(null);
-  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
-
-  useEffect(() => {
-    const storedUser = localStorage.getItem("user");
-    
-    if (storedUser) {
-      try {
-        const parsedUser = JSON.parse(storedUser);
-        setUser(parsedUser);
-      
-        setTimeout(() => {
-          setIsCheckingAuth(false);
-        }, 300);
-      } catch (error) {
-        navigate("/auth");
-        return;
-      }
-    } else {
-      navigate("/auth");
-      return;
-    }
-  }, [navigate]);
-
-  const { logout } = useUser();
+  const { isNavigating } = usePageTransition();
+  const { user, logout } = useUser();
   const handleLogout = async (allDevices = false, accountDeleted = false) => {
     try {
       if (!accountDeleted) await apiService.logoutCitizen(allDevices);
@@ -53,11 +22,9 @@ export default function AIPage() {
       toast.error('Signed out locally. Server session revocation could not be confirmed.');
     }
     logout();
-    setUser(null);
-    navigate('/');
   };
 
-  if (isCheckingAuth || isNavigating || !user) {
+  if (isNavigating || !user) {
     return (
       <AnimatePresence mode="wait">
         <motion.div

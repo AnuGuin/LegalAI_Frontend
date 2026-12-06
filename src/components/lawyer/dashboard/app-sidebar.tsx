@@ -45,7 +45,13 @@ export function AppSidebar({ onCreateMatter, ...props }: AppSidebarProps) {
     { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard, isActive: pathname.startsWith("/dashboard") },
     { title: "All Matters", url: "/matters", icon: FolderOpen, isActive: pathname.startsWith("/matters") },
     { title: "Documents", url: "/documents", icon: FileText, isActive: pathname.startsWith("/documents") },
-    { title: "History", url: "/history", icon: History, isActive: pathname.startsWith("/history") },
+    {
+      title: "History", url: "/history", icon: History, isActive: pathname.startsWith("/history"),
+      links: [
+        { title: "Matter chats", url: "/history/matters" },
+        { title: "Standalone chats", url: "/history/standalone" },
+      ],
+    },
   ]
 
   const navPractice = [

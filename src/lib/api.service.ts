@@ -1,9 +1,21 @@
+import { authenticatedFetch, getAccessToken, sessionChange } from './browser-session';
+
 const NEXT_PUBLIC_API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:10000').replace(/\/api$/, '');
 
 interface ApiResponse<T> {
   success: boolean;
   data?: T;
   message?: string;
+}
+
+export interface LawyerConversationSummary {
+  id: string;
+  title: string | null;
+  summary: string | null;
+  matterId: string | null;
+  matter: { title: string; stage: string } | null;
+  createdAt: string;
+  lastMessageAt: string | null;
 }
 
 interface UserProfile {
@@ -231,13 +243,6 @@ class ApiService {
     }
   }
 
-  private getAuthToken(): string | null {
-    return localStorage.getItem('authToken') ||
-      localStorage.getItem('lawyerToken') ||
-      localStorage.getItem('lawyerAuthToken') ||
-      localStorage.getItem('token');
-  }
-
   private getLocalStats(): UserStats {
     try {
       const stats = localStorage.getItem('userStats');
@@ -256,10 +261,9 @@ class ApiService {
 
   private async request<T>(
     endpoint: string,
-    options: RequestInit = {}
+    options: RequestInit = {},
+    token = getAccessToken(),
   ): Promise<T> {
-    const token = this.getAuthToken();
-
     const headers: Record<string, string> = {
       ...options.headers as Record<string, string>,
     };
@@ -274,7 +278,9 @@ class ApiService {
 
     try {
       const url = `${NEXT_PUBLIC_API_URL}${endpoint}`;
-      const response = await fetch(url, {
+      // Explicit logout may need to refresh once to revoke the server session.
+      const send = endpoint === '/api/auth/logout' || endpoint === '/api/auth/refresh' ? fetch : authenticatedFetch;
+      const response = await send(url, {
         ...options,
         headers,
       });
@@ -357,21 +363,25 @@ class ApiService {
   }
 
   async logoutCitizen(allDevices: boolean): Promise<void> {
-    const revoke = () => this.request('/api/auth/logout', {
+    const originalAccess = getAccessToken();
+    const refreshToken = localStorage.getItem('refreshToken');
+    const revoke = (access: string | null) => this.request('/api/auth/logout', {
       method: 'POST', body: JSON.stringify({ allDevices }),
-    });
+    }, access);
     try {
-      await revoke();
+      await revoke(originalAccess);
     } catch (error) {
-      const refreshToken = localStorage.getItem('refreshToken');
       if (!(error instanceof this.ApiError) || error.status !== 401 || !refreshToken) throw error;
       const response = await this.request<ApiResponse<{accessToken: string; refreshToken: string}>>(
         '/api/auth/refresh', { method: 'POST', body: JSON.stringify({ refreshToken }) },
       );
       if (!response.data) throw new Error('Please sign in again.');
-      localStorage.setItem('authToken', response.data.accessToken);
-      localStorage.setItem('refreshToken', response.data.refreshToken);
-      await revoke();
+      if (getAccessToken() === originalAccess && localStorage.getItem('refreshToken') === refreshToken) {
+        localStorage.setItem('authToken', response.data.accessToken);
+        localStorage.setItem('refreshToken', response.data.refreshToken);
+        window.dispatchEvent(new Event(sessionChange));
+      }
+      await revoke(response.data.accessToken);
     }
   }
 
@@ -604,10 +614,10 @@ class ApiService {
     data: Record<string, any>,
     format: 'pdf' | 'docx' | 'txt' = 'pdf'
   ): Promise<GenerateDocumentResult> {
-    const token = this.getAuthToken();
+    const token = getAccessToken();
     const url = `${NEXT_PUBLIC_API_URL}/api/documents`;
 
-    const response = await fetch(url, {
+    const response = await authenticatedFetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -688,10 +698,10 @@ class ApiService {
   }
 
   async downloadDocument(id: string): Promise<void> {
-    const token = this.getAuthToken();
+    const token = getAccessToken();
     const url = `${NEXT_PUBLIC_API_URL}/api/documents/${id}/download`;
 
-    const response = await fetch(url, {
+    const response = await authenticatedFetch(url, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
 
@@ -741,6 +751,13 @@ class ApiService {
     return response.data;
   }
 
+  async listLawyerConversations(matterId?: string): Promise<LawyerConversationSummary[]> {
+    const query = matterId ? `?matterId=${encodeURIComponent(matterId)}` : '';
+    const response = await this.request<ApiResponse<LawyerConversationSummary[]>>(`/api/lawyer/chat/conversations${query}`);
+    if (!response.success || !response.data) throw new Error('Failed to load chat history');
+    return response.data;
+  }
+
   async getLawyerConversation(conversationId: string): Promise<any> {
     const response = await this.request<ApiResponse<any>>(`/api/lawyer/chat/conversations/${conversationId}`);
     if (!response.success || !response.data) throw new Error('Failed to fetch conversation');
@@ -754,27 +771,29 @@ class ApiService {
     if (!response.success) throw new Error('Failed to delete conversation');
   }
 
-  async getMatterMessages(matterId: string): Promise<MatterMessage[]> {
-    const listResponse = await this.request<ApiResponse<any[]>>(`/api/lawyer/chat/conversations?matterId=${matterId}`);
-    if (!listResponse.success || !listResponse.data || listResponse.data.length === 0) return [];
-
-    const convId = listResponse.data[0].id;
-    const convResponse = await this.request<ApiResponse<any>>(`/api/lawyer/chat/conversations/${convId}`);
-    if (!convResponse.success || !convResponse.data) throw new Error('Failed to fetch messages');
-    return convResponse.data.messages;
+  async getMatterMessages(matterId: string, conversationId?: string): Promise<MatterMessage[]> {
+    if (conversationId) {
+      const conversation = await this.getLawyerConversation(conversationId);
+      if (conversation.matterId !== matterId) throw new Error('Chat does not belong to this matter');
+      return conversation.messages;
+    }
+    const list = await this.listLawyerConversations(matterId);
+    if (!list.length) return [];
+    return (await this.getLawyerConversation(list[0].id)).messages;
   }
 
-  async sendMatterMessage(matterId: string, message: string): Promise<MatterMessage> {
-    const listResponse = await this.request<ApiResponse<any[]>>(`/api/lawyer/chat/conversations?matterId=${matterId}`);
-    let convId;
-
-    if (!listResponse.success || !listResponse.data || listResponse.data.length === 0) {
-      const createResponse = await this.request<ApiResponse<any>>('/api/lawyer/chat/conversations', {
-        method: 'POST', body: JSON.stringify({ matterId })
-      });
-      convId = createResponse.data.id;
-    } else {
-      convId = listResponse.data[0].id;
+  async sendMatterMessage(matterId: string, message: string, conversationId?: string): Promise<MatterMessage> {
+    let convId = conversationId;
+    if (!convId) {
+      const list = await this.listLawyerConversations(matterId);
+      convId = list[0]?.id;
+      if (!convId) {
+        const created = await this.request<ApiResponse<{ id: string }>>('/api/lawyer/chat/conversations', {
+          method: 'POST', body: JSON.stringify({ matterId })
+        });
+        if (!created.success || !created.data) throw new Error('Failed to create matter chat');
+        convId = created.data.id;
+      }
     }
 
     const response = await this.request<ApiResponse<any>>(

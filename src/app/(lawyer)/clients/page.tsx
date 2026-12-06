@@ -1,5 +1,6 @@
 "use client"
 
+import { authenticatedFetch } from "@/lib/browser-session"
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import {
@@ -163,7 +164,7 @@ function CommsGenerator({ client }: { client: ClientRecord }) {
       const token = typeof window !== "undefined" ? localStorage.getItem("authToken") : null
       if (!token) throw new Error("Not authenticated")
 
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/lawyer/comms/generate`, {
+      const res = await authenticatedFetch(`${process.env.NEXT_PUBLIC_API_URL}/api/lawyer/comms/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({

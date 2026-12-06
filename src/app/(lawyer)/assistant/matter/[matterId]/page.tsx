@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useEffect, useState, useRef, use, useCallback } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import {
   Brain, Scale, Edit2, Save, X, RefreshCw,
   Clock, Building2, User as UserIcon, AlertCircle, 
@@ -475,7 +475,8 @@ function LeftPanel({
 
 // Center Panel:Chat 
 function ChatPanel({ 
-  matterId, 
+  matterId,
+  conversationId,
   matter, 
   messages, 
   documents,
@@ -486,7 +487,8 @@ function ChatPanel({
   onToggleLeft,
   onToggleRight
 }: {
-  matterId: string; 
+  matterId: string;
+  conversationId?: string;
   matter: MatterDetail | null;
   messages: MatterMessage[]; 
   documents: MatterDocument[];
@@ -530,7 +532,7 @@ function ChatPanel({
     setLocalMessages(withUser); onMessagesChange(withUser)
 
     try {
-      const response = await apiService.sendMatterMessage(matterId, content)
+      const response = await apiService.sendMatterMessage(matterId, content, conversationId)
       const withAssistant = [...withUser, response]
       setLocalMessages(withAssistant); onMessagesChange(withAssistant)
       setStreamingId(response.id)
@@ -544,7 +546,7 @@ function ChatPanel({
       toast.error("Message Failed", { description: err?.message })
       setLocalMessages(localMessages); onMessagesChange(localMessages)
     } finally { setIsThinking(false) }
-  }, [localMessages, matterId, onMessagesChange, startStreaming, onMemoryUpdate])
+  }, [localMessages, matterId, conversationId, onMessagesChange, startStreaming, onMemoryUpdate])
 
   const hasMessages = localMessages.length > 0
 
@@ -916,8 +918,13 @@ function MemoryPanel({ matterId, memory, loading, onClose, onRefresh }: {
 
 //  Main Workspace Page 
 export default function MatterWorkspacePage({ params }: { params: Promise<{ matterId: string }> }) {
-  const router = useRouter()
   const { matterId } = use(params)
+  const conversationId = useSearchParams().get("conversation") || undefined
+  return <MatterWorkspace key={JSON.stringify([matterId, conversationId])} matterId={matterId} conversationId={conversationId} />
+}
+
+function MatterWorkspace({ matterId, conversationId }: { matterId: string; conversationId?: string }) {
+  const router = useRouter()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   
@@ -946,7 +953,7 @@ export default function MatterWorkspacePage({ params }: { params: Promise<{ matt
     setLoading(true)
     Promise.all([
       apiService.getMatter(matterId),
-      apiService.getMatterMessages(matterId).catch(() => []),
+      apiService.getMatterMessages(matterId, conversationId),
       apiService.getMatterDocuments(matterId).catch(() => []),
       apiService.getMatterDeadlines(matterId).catch(() => []),
       apiService.getMatterMemory(matterId).catch(() => null),
@@ -954,7 +961,7 @@ export default function MatterWorkspacePage({ params }: { params: Promise<{ matt
       setMatter(m); setMessages(msgs); setDocuments(docs); setDeadlines(dlns); setMemory(mem)
     }).catch(err => setError(err?.message || "Failed to load matter"))
       .finally(() => setLoading(false))
-  }, [matterId])
+  }, [matterId, conversationId])
 
   if (error) return (
     <div className="flex h-full w-full items-center justify-center bg-background text-foreground">
@@ -962,9 +969,9 @@ export default function MatterWorkspacePage({ params }: { params: Promise<{ matt
         <div className="h-12 w-12 rounded-full bg-red-500/10 flex items-center justify-center mx-auto">
           <AlertCircle className="h-6 w-6 text-red-500" />
         </div>
-        <h2 className="text-base font-medium">Matter not found</h2>
+        <h2 className="text-base font-medium">Could not open matter chat</h2>
         <p className="text-sm text-muted-foreground">{error}</p>
-        <Button onClick={() => router.push("/lawyer/dashboard")} className="w-full">
+        <Button onClick={() => router.push("/dashboard")} className="w-full">
            Return to Dashboard
         </Button>
       </div>
@@ -997,7 +1004,8 @@ export default function MatterWorkspacePage({ params }: { params: Promise<{ matt
       </div>
 
       {/* Chat Center */}
-      <ChatPanel 
+      {loading ? <div role="status" className="m-auto">Loading chat…</div> : <ChatPanel
+        conversationId={conversationId}
         matterId={matterId} 
         matter={matter} 
         messages={messages} 
@@ -1009,7 +1017,7 @@ export default function MatterWorkspacePage({ params }: { params: Promise<{ matt
         rightOpen={rightOpen}
         onToggleLeft={() => setLeftOpen(!leftOpen)}
         onToggleRight={() => setRightOpen(!rightOpen)}
-      />
+      />}
 
       {/* Mobile Backdrop Right */}
       {rightOpen && <div className="fixed inset-0 bg-background/60 backdrop-blur-sm z-40 xl:hidden" onClick={() => setRightOpen(false)} />}

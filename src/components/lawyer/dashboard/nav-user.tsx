@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
 import { useUser } from "@/context/user-context"
 import {
   BadgeCheck,
@@ -53,7 +52,6 @@ export function NavUser({
     avatar: string
   }
 }) {
-  const router = useRouter()
   const { logout } = useUser()
   const { isMobile, state } = useSidebar()
   const [modalOpen, setModalOpen] = useState(false)
@@ -61,7 +59,6 @@ export function NavUser({
 
   const handleLogout = () => {
     logout()
-    router.push("/")
   }
   const isCollapsed = state === "collapsed"
 
