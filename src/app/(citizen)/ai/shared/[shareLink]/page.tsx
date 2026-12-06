@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useMemo } from "react";
+import { useUser } from "@/context/user-context";
 import { useParams } from "next/navigation";
 import { usePageTransition } from "@/hooks/use-page-transition";
 import { useTheme } from "next-themes";
@@ -56,29 +57,13 @@ export default function SharedChatPage() {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
 
-  const [user, setUser] = useState<any>(null);
-  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+  const { user } = useUser();
   const [sharedData, setSharedData] = useState<SharedData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const storedUser = localStorage.getItem("user");
-    if (storedUser) {
-      try {
-        const parsedUser = JSON.parse(storedUser);
-        setUser(parsedUser);
-        setIsCheckingAuth(false);
-      } catch (err) {
-        navigate("/auth");
-      }
-    } else {
-      navigate("/auth");
-    }
-  }, [navigate]);
-
-  useEffect(() => {
-    if (isCheckingAuth || !user || !shareLink) return;
+    if (!user || !shareLink) return;
 
     let mounted = true;
     const fetchSharedChat = async () => {
@@ -109,14 +94,14 @@ export default function SharedChatPage() {
     return () => {
       mounted = false;
     };
-  }, [shareLink, user, isCheckingAuth]);
+  }, [shareLink, user]);
 
   const transformedMessages = useMemo(() => {
     return sharedData?.conversation?.messages?.map(transformMessage) || [];
   }, [sharedData]);
 
 
-  if (isCheckingAuth || isNavigating || isLoading) {
+  if (isNavigating || isLoading) {
     return (
       <div className="fixed inset-0 flex items-center justify-center bg-background z-50">
         <LoaderOne />

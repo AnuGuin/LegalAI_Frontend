@@ -1,5 +1,6 @@
 'use client';
 
+import { useUser } from '@/context/user-context';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -24,6 +25,7 @@ interface LoginFormProps {
 
 export default function LoginForm({ onAuthenticated, mode = 'login' }: LoginFormProps) {
   const router = useRouter();
+  const { login } = useUser();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [challengeId, setChallengeId] = useState('');
@@ -96,7 +98,7 @@ export default function LoginForm({ onAuthenticated, mode = 'login' }: LoginForm
           userType: 'citizen'
         };
 
-        localStorage.setItem('user', JSON.stringify(userData));
+        login(userData);
 
         toast.success("Success!", { description: isLogin ? "Logged in successfully." : "Account created successfully." });
 
@@ -139,7 +141,7 @@ export default function LoginForm({ onAuthenticated, mode = 'login' }: LoginForm
           email: data.data.user.email,
           userType: 'citizen'
         };
-        localStorage.setItem('user', JSON.stringify(userData));
+        login(userData);
 
         toast.success('Success!', { description: 'Logged in successfully with Google.' });
 

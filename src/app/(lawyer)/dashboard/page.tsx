@@ -1,5 +1,6 @@
 "use client"
 
+import { authenticatedFetch } from "@/lib/browser-session"
 import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -76,7 +77,7 @@ export default function LawyerDashboardPage() {
     if (user?.name) { setLawyerName(user.name); return }
     const token = typeof window !== "undefined" ? localStorage.getItem("authToken") : null
     if (!token) return
-    fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/lawyer/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
+    authenticatedFetch(`${process.env.NEXT_PUBLIC_API_URL}/api/lawyer/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
       .then(r => r.json()).then(j => { const n = j?.data?.name || j?.data?.lawyer?.name; if (n) setLawyerName(n) })
       .catch(() => {})
   }, [user])
@@ -92,7 +93,7 @@ export default function LawyerDashboardPage() {
       const token = typeof window !== "undefined" ? localStorage.getItem("authToken") : null
       if (!token) { router.push("/auth/lawyer"); return }
 
-      const createRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/lawyer/chat/conversations`, {
+      const createRes = await authenticatedFetch(`${process.env.NEXT_PUBLIC_API_URL}/api/lawyer/chat/conversations`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ title: message.trim().slice(0, 80) || "New conversation" }),
@@ -101,7 +102,7 @@ export default function LawyerDashboardPage() {
       const convId = createJson?.data?.id
       if (!convId) throw new Error("Could not create conversation")
 
-      await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/lawyer/chat/conversations/${convId}/messages`, {
+      await authenticatedFetch(`${process.env.NEXT_PUBLIC_API_URL}/api/lawyer/chat/conversations/${convId}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ message: message.trim() }),

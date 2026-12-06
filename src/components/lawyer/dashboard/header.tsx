@@ -12,6 +12,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
+import { SidebarTrigger } from "@/components/ui/sidebar"
 import { ThemeToggle } from "@/components/ui/theme-toggle"
 import { Button } from "@/components/ui/button"
 import { toast } from "sonner"
@@ -195,6 +196,7 @@ export function DashboardHeader({ onCreateMatter }: { onCreateMatter?: () => voi
       ? `sticky top-0 z-50 flex h-14 shrink-0 items-center gap-2 bg-background backdrop-blur px-4 transition-all ${isScrolled ? "border-b border-border/60" : ""}`
       : `sticky top-0 z-50 flex h-14 shrink-0 items-center gap-2 bg-transparent backdrop-blur-md px-4 transition-all border-b border-border/10 ${isScrolled ? "border-border/40" : "border-transparent"}`
     }>
+      <SidebarTrigger className="md:hidden" aria-label="Open navigation" />
       <Breadcrumb>
         <BreadcrumbList>
           {generateBreadcrumbs(pathname, matterName)}
@@ -203,7 +205,7 @@ export function DashboardHeader({ onCreateMatter }: { onCreateMatter?: () => voi
 
       <div className="ml-auto flex items-center gap-2">
         {isChat && (
-          <Button variant="ghost" size="icon" disabled={isDeleting} onClick={() => setIsDeleteDialogOpen(true)} className="text-destructive hover:text-destructive hover:bg-destructive/10">
+          <Button variant="ghost" size="icon" aria-label="Delete conversation" disabled={isDeleting} onClick={() => setIsDeleteDialogOpen(true)} className="text-destructive hover:text-destructive hover:bg-destructive/10">
             <Trash2 className="h-4 w-4" />
           </Button>
         )}
